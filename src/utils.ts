@@ -100,3 +100,11 @@ export function generateMonths(start: Date, end: Date): Date[] {
 
   return result;
 }
+
+/**
+ * 클릭한 셀에 포커스를 준다. Safari는 버튼을 클릭해도 포커스를 주지 않아, 그대로 두면
+ * 클릭한 뒤의 화살표 키가 레일에 닿지 않는다.
+ */
+export function focusClicked(event: MouseEvent): void {
+  (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+}

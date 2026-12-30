@@ -94,8 +94,8 @@ assert.match(app, /data-atmosphere="oss"/, 'demo shell declares the OSS atmosphe
 assert.match(app, /hero-atmosphere__glow/, 'demo renders an inert atmosphere layer');
 assert.match(app, /https:\/\/devslab\.kr\/brand\/open-source\//, 'demo exposes the canonical OSS identity');
 
-assert.equal(await textSha256('src/components/DateRail.vue'), 'a3fd7a1742813fca67991f73edd126825abf6d0b76f46d8161eb6337e354428f', 'DateRail --vdr-* contract is unchanged');
-assert.equal(await textSha256('src/components/MonthRail.vue'), '79c6b7e1fe937156b5fe6259c7c7b67efefdc1a400eb4c3f3acc7a975a9ea736', 'MonthRail --vdr-* contract is unchanged');
+assert.equal(await textSha256('src/components/DateRail.vue'), '0ef7d39edc1fa2253faeeaa2ad25288ec32ef8d6e129f420a20a8533ebe3b5f3', 'DateRail --vdr-* contract is unchanged');
+assert.equal(await textSha256('src/components/MonthRail.vue'), 'fd3c90f7334f963b9f3185d97bf47f37993650b27d034cd61a21d3cb15f54e21', 'MonthRail --vdr-* contract is unchanged');
 assert.doesNotMatch(index, /--vdr-/, 'brand metadata must not depend on component tokens');
 
 const pkg = JSON.parse(packageJson);

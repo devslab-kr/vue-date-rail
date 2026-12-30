@@ -21,7 +21,7 @@
         :data-current="isCurrent(month) || undefined"
         :aria-pressed="isSelected(month)"
         :aria-current="isCurrent(month) ? 'date' : undefined"
-        @click="select(month)"
+        @click="onItemClick($event, month)"
       >
         <slot name="item" :month="month" :selected="isSelected(month)" :current="isCurrent(month)">
           {{ fmt.monthLabel(month) }}
@@ -38,6 +38,7 @@ import { createFormatters } from '../formatters';
 import { useDragScroll } from '../composables/useDragScroll';
 import {
   addMonths,
+  focusClicked,
   generateMonths,
   isSameMonth,
   monthKey,
@@ -101,6 +102,11 @@ const select = (month: Date) => {
   const normalized = startOfMonth(month);
   emit('update:modelValue', normalized);
   emit('change', normalized);
+};
+
+const onItemClick = (event: MouseEvent, month: Date) => {
+  focusClicked(event);
+  select(month);
 };
 
 const onKeydown = (event: KeyboardEvent) => {
