@@ -25,7 +25,7 @@
         :aria-pressed="isSelected(date)"
         :aria-current="isToday(date) ? 'date' : undefined"
         :aria-label="fmt.cellAriaLabel(date, isToday(date))"
-        @click="select(date)"
+        @click="onCellClick($event, date)"
       >
         <slot
           name="cell"
@@ -52,7 +52,7 @@ import type { DateRailProps, RailCellContext } from '../types';
 import { createFormatters } from '../formatters';
 import { useDateRail } from '../composables/useDateRail';
 import { useDragScroll } from '../composables/useDragScroll';
-import { addDays, clampDate, dateKey, isSameDay, startOfDay } from '../utils';
+import { addDays, clampDate, dateKey, focusClicked, isSameDay, startOfDay } from '../utils';
 
 const props = withDefaults(defineProps<DateRailProps>(), {
   locale: 'en',
@@ -118,6 +118,11 @@ const select = (date: Date) => {
   const normalized = startOfDay(date);
   emit('update:modelValue', normalized);
   emit('change', normalized);
+};
+
+const onCellClick = (event: MouseEvent, date: Date) => {
+  focusClicked(event);
+  select(date);
 };
 
 /** 비활성 날짜를 건너뛸 때 살펴볼 최대 일수. 전부 비활성이어도 탐색이 끝나게 한다 */

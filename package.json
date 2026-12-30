@@ -1,6 +1,6 @@
 {
   "name": "@devslab/vue-date-rail",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "description": "Horizontal infinite-scroll date rail (day / month strip) picker for Vue 3",
   "main": "./dist/vue-date-rail.cjs.js",

@@ -182,6 +182,32 @@ describe('DateRail', () => {
     wrapper.unmount();
   });
 
+  it('드래그 중 왼쪽에 셀이 추가되어 스크롤이 보정돼도 포인터를 계속 따라간다', () => {
+    const wrapper = mount(DateRail, { props: { modelValue: today } });
+    const scroller = wrapper.find('.vdr__scroller').element;
+    stubCapture(scroller);
+    scroller.scrollLeft = 150;
+
+    scroller.dispatchEvent(pointer('pointerdown', 100));
+    window.dispatchEvent(pointer('pointermove', 180));
+    expect(scroller.scrollLeft).toBe(70);
+
+    scroller.scrollLeft += 896; // loadPast()의 보정
+    window.dispatchEvent(pointer('pointermove', 190));
+    expect(scroller.scrollLeft).toBe(956);
+    window.dispatchEvent(pointer('pointerup', 190));
+    wrapper.unmount();
+  });
+
+  it('클릭한 셀이 포커스를 받아 이어지는 화살표 키가 동작한다', async () => {
+    // Safari처럼 클릭만으로는 포커스가 옮겨가지 않는 환경 (jsdom의 click()도 그렇다)
+    const wrapper = mount(DateRail, { props: { modelValue: today }, attachTo: document.body });
+    const cell = wrapper.find(`[data-vdr-key="${dateKey(addDays(today, 1))}"]`);
+    await cell.trigger('click');
+    expect(document.activeElement).toBe(cell.element);
+    wrapper.unmount();
+  });
+
   it('pointerup을 놓쳐도 버튼을 뗀 이동에는 스크롤하지 않는다', () => {
     const wrapper = mount(DateRail, { props: { modelValue: today }, attachTo: document.body });
     const el = wrapper.find('.vdr__scroller').element as HTMLElement;

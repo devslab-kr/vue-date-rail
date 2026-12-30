@@ -18,6 +18,7 @@ export function useDragScroll(containerRef: Ref<HTMLElement | null>) {
   let pointerId = -1;
   let startX = 0;
   let startScrollLeft = 0;
+  let lastScrollLeft = 0;
 
   const onWheel = (event: WheelEvent) => {
     const el = containerRef.value;
@@ -36,7 +37,7 @@ export function useDragScroll(containerRef: Ref<HTMLElement | null>) {
     dragging = true;
     pointerId = event.pointerId;
     startX = event.clientX;
-    startScrollLeft = el.scrollLeft;
+    startScrollLeft = lastScrollLeft = el.scrollLeft;
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
@@ -61,7 +62,11 @@ export function useDragScroll(containerRef: Ref<HTMLElement | null>) {
         // 비활성 pointerId(합성 이벤트 등)면 캡처 없이 진행
       }
     }
+    // 드래그 중에 왼쪽으로 셀이 추가되면 레일이 scrollLeft를 그만큼 보정한다. 그 이동분을 기준점에
+    // 반영하지 않으면 보정이 되돌려져 추가된 폭만큼 화면이 튄다.
+    startScrollLeft += el.scrollLeft - lastScrollLeft;
     el.scrollLeft = startScrollLeft - dx;
+    lastScrollLeft = el.scrollLeft;
   };
 
   const onPointerUp = (event?: PointerEvent) => {
