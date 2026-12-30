@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `<DateRail>` / `<MonthRail>`: clicking a cell with a mouse selects it again. The rail captured the pointer on every press, so Chromium sent the click to the scroll container instead of the cell. The pointer is now captured only once a drag has started; dragging still works outside the rail, and the click that ends a drag is still ignored
+- `<DateRail>`: `←` / `→` skip disabled dates instead of stopping in front of them, and `Home` goes to the next enabled date when today is disabled, or to the previous one when none follows. The search ends at `minDate` / `maxDate`, or after 366 days
+- The selected cell is centered correctly when the rail does not start at the left edge of its positioned ancestor, for example next to a sidebar. This also applies to `scrollToDate()` in `useDateRail()`
+- `<DateRail>`: changes to `minDate`, `maxDate`, `loadMoreDays` and `initialPastDays` / `initialFutureDays` after mount are no longer ignored. New bounds trim or extend the rendered range right away and keep the scroll position. `useDateRail()` does the same when it is given a `reactive()` options object
+- `<DateRail>` / `useDateRail()`: when the starting date lies far outside `minDate` / `maxDate`, the rail is filled from the boundary instead of showing a single cell
+
 ## [0.2.1] - 2026-11-09
 
 ### Changed

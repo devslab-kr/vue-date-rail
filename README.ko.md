@@ -27,7 +27,7 @@ Vue 3용 가로 **무한 스크롤 날짜 레일**(일/월 스트립) 피커. �
 - **`Intl` 기반 i18n** — BCP 47 로케일 문자열(`ko`, `en`, `ja`, `de`, `ar`, …)만 넘기면 끝, 로케일 파일 불필요
 - **min/max·비활성 날짜** — 경계에 도달하면 무한 스크롤도 그 지점에서 멈춤
 - **마커 슬롯** — 날짜 셀 아래에 이벤트 dot/뱃지 렌더링
-- **키보드 내비게이션** — `←`/`→` 하루(한 달) 이동, `Home` 오늘로
+- **키보드 내비게이션** — `←`/`→` 하루(한 달) 이동하며 비활성 날짜는 건너뜀, `Home` 오늘로 (오늘이 비활성이면 그다음 활성 날짜로, 이후에 없으면 그 이전 활성 날짜로)
 - **데스크톱 스크롤 지원** — 세로 마우스 휠을 가로 스크롤로 변환, 마우스 드래그 스크롤 기본 제공 (터치는 네이티브 스크롤)
 - **테마** — 순수 CSS 커스텀 속성(`--vdr-*`), 다크모드 친화적
 - **Tailwind 대응** — `unstyled` + `cellClass` prop과 `data-selected`/`data-today`/`data-disabled` 속성으로 유틸리티 CSS 스타일링
@@ -88,10 +88,10 @@ app.use(DateRailPlugin); // <DateRail>, <MonthRail> 등록
 | `modelValue` | `Date` | — (필수) | 선택된 날짜(`v-model`). 로컬 자정으로 정규화되어 emit됩니다. |
 | `locale` | `string` | `'en'` | `Intl` 라벨용 BCP 47 로케일. |
 | `formatters` | `Partial<RailFormatters>` | — | 개별 라벨 포매터 오버라이드. |
-| `initialPastDays` | `number` | `30` | 초기 렌더할 과거 일수. |
-| `initialFutureDays` | `number` | `30` | 초기 렌더할 미래 일수. |
+| `initialPastDays` | `number` | `30` | 초기 렌더와 `reset()` 때 표시할 과거 일수. |
+| `initialFutureDays` | `number` | `30` | 초기 렌더와 `reset()` 때 표시할 미래 일수. |
 | `loadMoreDays` | `number` | `14` | 무한 스크롤 1회당 추가 일수. |
-| `minDate` / `maxDate` | `Date` | — | 스크롤/선택 가능 범위 제한. |
+| `minDate` / `maxDate` | `Date` | — | 스크롤/선택 가능 범위 제한. 나중에 바꿔도 바로 반영됩니다. |
 | `disabledDate` | `(date: Date) => boolean` | — | 개별 날짜 비활성화. |
 | `autoScroll` | `boolean` | `true` | `modelValue` 변경 시 선택 셀 자동 센터링. |
 | `showMonth` | `boolean` | `true` | 셀의 월 줄 표시 여부 (예: "7월"). |
@@ -164,6 +164,8 @@ onMounted(() => initialize());
 ```
 
 > `scrollToDate`가 셀을 찾으려면 셀에 `data-vdr-key="YYYY-MM-DD"`(export된 `dateKey` 사용)가 있어야 합니다.
+
+옵션은 쓰는 시점에 읽으므로 `reactive()` 객체를 넘길 수 있습니다. `minDate`/`maxDate`를 바꾸면 렌더 범위가 바로 바뀌고, `loadMoreDays`는 다음 로드부터, `initialPastDays`/`initialFutureDays`는 다음 `initialize()`나 `reset()`부터 적용됩니다. 일반 객체를 넘기면 처음 값이 그대로 유지됩니다.
 
 ## 테마
 

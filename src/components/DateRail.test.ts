@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import DateRail from './DateRail.vue';
 import { addDays, dateKey, isSameDay, startOfDay } from '../utils';
 
 const today = startOfDay(new Date());
+
+/** jsdom에는 포인터 캡처가 없으므로 호출 여부를 기록하는 대역을 단다 */
+const stubCapture = (el: Element) => {
+  const capture = vi.fn();
+  (el as HTMLElement).setPointerCapture = capture;
+  return capture;
+};
+
+/** 테스트 환경에 PointerEvent가 없어 MouseEvent에 포인터 필드를 붙인다 */
+const pointer = (type: string, clientX: number, buttons = type === 'pointerup' ? 0 : 1) =>
+  Object.assign(new MouseEvent(type, { bubbles: true, button: 0, buttons, clientX }), {
+    pointerId: 1,
+    pointerType: 'mouse',
+  });
 
 describe('DateRail', () => {
   it('기본 61개 셀을 렌더링한다', () => {
@@ -125,6 +139,134 @@ describe('DateRail', () => {
     const emitted = wrapper.emitted('update:modelValue');
     expect(emitted).toHaveLength(1);
     expect(isSameDay(emitted![0][0] as Date, addDays(today, 1))).toBe(true);
+  });
+
+  it('드래그 임계값 전에는 포인터를 캡처하지 않고 클릭으로 선택된다', async () => {
+    const wrapper = mount(DateRail, { props: { modelValue: today }, attachTo: document.body });
+    const capture = stubCapture(wrapper.find('.vdr__scroller').element);
+    const cell = wrapper.find(`[data-vdr-key="${dateKey(addDays(today, 1))}"]`).element as HTMLElement;
+
+    cell.dispatchEvent(pointer('pointerdown', 100));
+    cell.dispatchEvent(pointer('pointermove', 103));
+    cell.dispatchEvent(pointer('pointerup', 103));
+    cell.click();
+
+    expect(capture).not.toHaveBeenCalled();
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('드래그하면 레일 밖에서도 스크롤되고 직후의 클릭만 무시한다', async () => {
+    const wrapper = mount(DateRail, { props: { modelValue: today }, attachTo: document.body });
+    const el = wrapper.find('.vdr__scroller').element as HTMLElement;
+    const capture = stubCapture(el);
+    const cell = wrapper.find(`[data-vdr-key="${dateKey(addDays(today, 1))}"]`).element as HTMLElement;
+    el.scrollLeft = 200;
+
+    cell.dispatchEvent(pointer('pointerdown', 100));
+    expect(capture).not.toHaveBeenCalled();
+    // 첫 이동부터 레일 밖: 스크롤 컨테이너는 이 이벤트를 받지 못한다
+    document.body.dispatchEvent(pointer('pointermove', 60));
+    expect(capture).toHaveBeenCalledWith(1);
+    expect(el.scrollLeft).toBe(240);
+
+    document.body.dispatchEvent(pointer('pointerup', 60));
+    cell.click();
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+    // 손을 뗀 뒤의 이동은 스크롤하지 않고, 다음 클릭은 정상 선택이다
+    document.body.dispatchEvent(pointer('pointermove', 20));
+    expect(el.scrollLeft).toBe(240);
+    cell.click();
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('pointerup을 놓쳐도 버튼을 뗀 이동에는 스크롤하지 않는다', () => {
+    const wrapper = mount(DateRail, { props: { modelValue: today }, attachTo: document.body });
+    const el = wrapper.find('.vdr__scroller').element as HTMLElement;
+    el.scrollLeft = 200;
+
+    el.dispatchEvent(pointer('pointerdown', 100));
+    document.body.dispatchEvent(pointer('pointermove', 60));
+    expect(el.scrollLeft).toBe(240);
+    document.body.dispatchEvent(pointer('pointermove', 20, 0));
+    document.body.dispatchEvent(pointer('pointermove', 10, 1));
+    expect(el.scrollLeft).toBe(240);
+    wrapper.unmount();
+  });
+
+  it('positioned 조상 안에서도 컨테이너 기준으로 선택 셀을 가운데에 맞춘다', async () => {
+    const wrapper = mount(DateRail, { props: { modelValue: today }, attachTo: document.body });
+    const el = wrapper.find('.vdr__scroller').element as HTMLElement;
+    const cell = wrapper.find(`[data-vdr-key="${dateKey(today)}"]`).element as HTMLElement;
+    // 레일이 280px 사이드바 오른쪽에 있는 배치. 둘 다 body 기준 offsetLeft를 갖는다
+    const layout = (node: HTMLElement, values: Record<string, unknown>) => {
+      for (const [name, value] of Object.entries(values)) {
+        Object.defineProperty(node, name, { configurable: true, value });
+      }
+    };
+    layout(el, { offsetLeft: 280, clientWidth: 400, offsetParent: document.body });
+    layout(cell, { offsetLeft: 280 + 1000, offsetWidth: 60, offsetParent: document.body });
+    const scrollTo = vi.fn();
+    el.scrollTo = scrollTo;
+
+    await wrapper.vm.scrollToSelected('auto');
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 1000 - 200 + 30, behavior: 'auto' });
+    wrapper.unmount();
+  });
+
+  const press = async (props: Record<string, unknown>, key: string) => {
+    const wrapper = mount(DateRail, { props: { modelValue: today, ...props } });
+    await wrapper.find('.vdr__scroller').trigger('keydown', { key });
+    return wrapper.emitted('update:modelValue')?.map(([d]) => dateKey(d as Date));
+  };
+  const between = (from: number, to: number) => (d: Date) =>
+    d >= addDays(today, from) && d <= addDays(today, to);
+
+  it('화살표 키는 비활성 날짜를 건너뛴다', async () => {
+    expect(await press({ disabledDate: between(1, 2) }, 'ArrowRight')).toEqual([
+      dateKey(addDays(today, 3)),
+    ]);
+    expect(await press({ disabledDate: between(-2, -1) }, 'ArrowLeft')).toEqual([
+      dateKey(addDays(today, -3)),
+    ]);
+  });
+
+  it('화살표 키는 건너뛸 때도 maxDate를 넘지 않고, 전부 비활성이면 아무것도 하지 않는다', async () => {
+    const maxDate = addDays(today, 2);
+    expect(await press({ disabledDate: between(1, 2), maxDate }, 'ArrowRight')).toBeUndefined();
+    expect(await press({ disabledDate: () => true }, 'ArrowRight')).toBeUndefined();
+  });
+
+  it('Home은 오늘이 비활성이면 이후, 없으면 이전의 가장 가까운 날짜를 선택한다', async () => {
+    const modelValue = addDays(today, -5);
+    expect(await press({ modelValue, disabledDate: between(0, 1) }, 'Home')).toEqual([
+      dateKey(addDays(today, 2)),
+    ]);
+    expect(
+      await press({ modelValue, disabledDate: between(0, 1), maxDate: addDays(today, 1) }, 'Home')
+    ).toEqual([dateKey(addDays(today, -1))]);
+  });
+
+  it('마운트 후 바뀐 minDate/maxDate가 렌더 범위에 반영된다', async () => {
+    const wrapper = mount(DateRail, {
+      props: {
+        modelValue: today,
+        minDate: addDays(today, -2),
+        maxDate: addDays(today, 2),
+        initialPastDays: 5,
+        initialFutureDays: 5,
+      },
+    });
+    expect(wrapper.findAll('.vdr__cell')).toHaveLength(5);
+
+    await wrapper.setProps({ maxDate: addDays(today, 60) });
+    expect(wrapper.findAll('.vdr__cell')).toHaveLength(2 + 1 + 5);
+
+    await wrapper.setProps({ minDate: today, maxDate: addDays(today, 3) });
+    expect(wrapper.findAll('.vdr__cell')).toHaveLength(4);
+    expect(wrapper.findAll('[data-disabled]')).toHaveLength(0);
   });
 
   it('cell 슬롯으로 셀 전체를 교체할 수 있다', () => {

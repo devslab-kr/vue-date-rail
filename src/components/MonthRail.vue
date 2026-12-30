@@ -36,7 +36,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { MonthItemContext, MonthRailProps } from '../types';
 import { createFormatters } from '../formatters';
 import { useDragScroll } from '../composables/useDragScroll';
-import { addMonths, generateMonths, isSameMonth, monthKey, startOfMonth } from '../utils';
+import {
+  addMonths,
+  generateMonths,
+  isSameMonth,
+  monthKey,
+  offsetLeftWithin,
+  startOfMonth,
+} from '../utils';
 
 const props = withDefaults(defineProps<MonthRailProps>(), {
   locale: 'en',
@@ -117,7 +124,7 @@ const scrollToSelected = async (behavior: ScrollBehavior = 'smooth') => {
   );
   if (!target) return;
 
-  const left = target.offsetLeft - el.clientWidth / 2 + target.offsetWidth / 2;
+  const left = offsetLeftWithin(el, target) - el.clientWidth / 2 + target.offsetWidth / 2;
   el.scrollTo({ left, behavior });
 };
 
