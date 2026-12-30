@@ -58,6 +58,21 @@ export function clampDate(date: Date, min?: Date, max?: Date): Date {
   return date;
 }
 
+/**
+ * 스크롤 컨테이너 안에서 셀의 가로 위치(스크롤과 무관한 콘텐츠 좌표).
+ * offsetLeft는 가장 가까운 positioned 조상 기준이라, 컨테이너가 static이면 컨테이너 자신의
+ * 위치만큼 더해져 있다. 그만큼을 뺀다.
+ */
+export function offsetLeftWithin(scroller: HTMLElement, cell: HTMLElement): number {
+  let left = 0;
+  let node: HTMLElement | null = cell;
+  while (node && node !== scroller && scroller.contains(node)) {
+    left += node.offsetLeft;
+    node = node.offsetParent as HTMLElement | null;
+  }
+  return node === scroller ? left : left - scroller.offsetLeft - scroller.clientLeft;
+}
+
 /** start ~ end(포함)의 일 단위 Date 배열. 각 항목은 자정으로 정규화된다 */
 export function generateDates(start: Date, end: Date): Date[] {
   const result: Date[] = [];

@@ -27,7 +27,7 @@ Horizontal **infinite-scroll date rail** (day / month strip) picker for Vue 3. B
 - **i18n via `Intl`** — pass any BCP 47 locale (`ko`, `en`, `ja`, `de`, `ar`, …); no locale files to import
 - **min/max dates & disabled dates** — range clamping stops the infinite scroll at the boundary
 - **Marker slot** — render event dots/badges under any date cell
-- **Keyboard navigation** — `←` / `→` move a day (month), `Home` jumps to today
+- **Keyboard navigation** — `←` / `→` move a day (month) and skip disabled dates, `Home` jumps to today (if today is disabled, to the next enabled date, or the previous one when none follows)
 - **Desktop-friendly scrolling** — vertical mouse wheel is translated to horizontal scroll, and mouse drag-to-scroll works out of the box (touch uses native scrolling)
 - **Themeable** — plain CSS custom properties (`--vdr-*`), no preprocessor, dark-mode friendly
 - **Tailwind-ready** — `unstyled` + `cellClass` props and `data-selected` / `data-today` / `data-disabled` attributes for utility-CSS styling
@@ -88,10 +88,10 @@ app.use(DateRailPlugin); // registers <DateRail> and <MonthRail>
 | `modelValue` | `Date` | — (required) | Selected date (`v-model`). Emitted normalized to local midnight. |
 | `locale` | `string` | `'en'` | BCP 47 locale for `Intl`-based labels. |
 | `formatters` | `Partial<RailFormatters>` | — | Override individual label formatters. |
-| `initialPastDays` | `number` | `30` | Days rendered before today on init. |
-| `initialFutureDays` | `number` | `30` | Days rendered after today on init. |
+| `initialPastDays` | `number` | `30` | Days rendered before today on init and `reset()`. |
+| `initialFutureDays` | `number` | `30` | Days rendered after today on init and `reset()`. |
 | `loadMoreDays` | `number` | `14` | Days appended per infinite-scroll load. |
-| `minDate` / `maxDate` | `Date` | — | Clamp the scrollable/selectable range. |
+| `minDate` / `maxDate` | `Date` | — | Clamp the scrollable/selectable range. Later changes apply right away. |
 | `disabledDate` | `(date: Date) => boolean` | — | Disable individual dates. |
 | `autoScroll` | `boolean` | `true` | Auto-center the selected cell when `modelValue` changes. |
 | `showMonth` | `boolean` | `true` | Show the month line in each cell (e.g. "Jul"). |
@@ -164,6 +164,8 @@ onMounted(() => initialize());
 ```
 
 > Cells must carry `data-vdr-key="YYYY-MM-DD"` (use the exported `dateKey`) for `scrollToDate` to find them.
+
+Options are read when they are used, so a `reactive()` object works: a new `minDate` / `maxDate` updates the rendered range right away, `loadMoreDays` applies to the next load, and `initialPastDays` / `initialFutureDays` apply to the next `initialize()` or `reset()`. A plain object keeps its mount-time behaviour.
 
 ## Theming
 

@@ -80,13 +80,7 @@ const {
   ensureInRange,
   scrollToDate,
   reset: resetRail,
-} = useDateRail({
-  initialPastDays: props.initialPastDays,
-  initialFutureDays: props.initialFutureDays,
-  loadMoreDays: props.loadMoreDays,
-  minDate: props.minDate,
-  maxDate: props.maxDate,
-});
+} = useDateRail(props);
 
 const isSelected = (date: Date) => isSameDay(date, props.modelValue);
 const isToday = (date: Date) => isSameDay(date, new Date());
@@ -126,16 +120,31 @@ const select = (date: Date) => {
   emit('change', normalized);
 };
 
+/** 비활성 날짜를 건너뛸 때 살펴볼 최대 일수. 전부 비활성이어도 탐색이 끝나게 한다 */
+const MAX_SKIP_DAYS = 366;
+
+/** from(포함)부터 step 방향으로 가장 가까운 선택 가능한 날짜. min/max를 넘으면 null */
+const findEnabled = (from: Date, step: 1 | -1): Date | null => {
+  const min = props.minDate && startOfDay(props.minDate);
+  const max = props.maxDate && startOfDay(props.maxDate);
+  let date = clampDate(startOfDay(from), min, max);
+  for (let i = 0; i <= MAX_SKIP_DAYS; i++) {
+    if ((min && date < min) || (max && date > max)) return null;
+    if (!isDisabled(date)) return date;
+    date = startOfDay(addDays(date, step));
+  }
+  return null;
+};
+
 const onKeydown = (event: KeyboardEvent) => {
-  let next: Date | null = null;
-  if (event.key === 'ArrowLeft') next = addDays(props.modelValue, -1);
-  else if (event.key === 'ArrowRight') next = addDays(props.modelValue, 1);
-  else if (event.key === 'Home') next = new Date();
-  if (!next) return;
+  let next: Date | null;
+  if (event.key === 'ArrowLeft') next = findEnabled(addDays(props.modelValue, -1), -1);
+  else if (event.key === 'ArrowRight') next = findEnabled(addDays(props.modelValue, 1), 1);
+  else if (event.key === 'Home') next = findEnabled(new Date(), 1) ?? findEnabled(new Date(), -1);
+  else return;
 
   event.preventDefault();
-  next = clampDate(startOfDay(next), props.minDate && startOfDay(props.minDate), props.maxDate && startOfDay(props.maxDate));
-  if (!isDisabled(next)) select(next);
+  if (next) select(next);
 };
 
 /** 선택된 날짜 셀을 중앙으로 스크롤 */

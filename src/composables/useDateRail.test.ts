@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nextTick, reactive } from 'vue';
 import { useDateRail } from './useDateRail';
 import { addDays, dateKey, isSameDay, startOfDay } from '../utils';
 
@@ -88,6 +89,60 @@ describe('useDateRail', () => {
     rail.ensureInRange(past);
     expect(isSameDay(rail.rangeStart.value, past)).toBe(true);
     expect(rail.dates.value[0].getTime()).toBe(past.getTime());
+  });
+
+  it('reactive 옵션의 변경을 로드 한도와 로드 일수에 반영한다', async () => {
+    const today = startOfDay(new Date());
+    const options = reactive<{ maxDate?: Date; loadMoreDays: number }>({
+      maxDate: addDays(today, 3),
+      loadMoreDays: 14,
+    });
+    const rail = useDateRail(options);
+    rail.initialize();
+    expect(rail.canLoadFuture.value).toBe(false);
+
+    options.maxDate = undefined;
+    options.loadMoreDays = 7;
+    await nextTick();
+    expect(rail.canLoadFuture.value).toBe(true);
+    expect(isSameDay(rail.rangeEnd.value, addDays(today, 30))).toBe(true);
+
+    await rail.loadFuture();
+    expect(isSameDay(rail.rangeEnd.value, addDays(today, 37))).toBe(true);
+
+    options.maxDate = addDays(today, 5);
+    await nextTick();
+    expect(isSameDay(rail.rangeEnd.value, options.maxDate)).toBe(true);
+    await rail.loadFuture();
+    expect(isSameDay(rail.dates.value[rail.dates.value.length - 1], options.maxDate)).toBe(true);
+  });
+
+  it('min > max를 잠시 거쳐도 경계가 유효해지면 다시 채운다', async () => {
+    const today = startOfDay(new Date());
+    const options = reactive({
+      minDate: addDays(today, -5),
+      maxDate: addDays(today, 5),
+      initialPastDays: 3,
+      initialFutureDays: 3,
+    });
+    const rail = useDateRail(options);
+    rail.initialize();
+
+    options.minDate = addDays(today, 100);
+    await nextTick();
+    options.maxDate = addDays(today, 110);
+    await nextTick();
+    expect(isSameDay(rail.dates.value[0], options.minDate)).toBe(true);
+    expect(rail.dates.value.length).toBeGreaterThanOrEqual(4);
+    expect(rail.dates.value.every((d) => d >= options.minDate && d <= options.maxDate)).toBe(true);
+  });
+
+  it('기준 날짜가 min보다 한참 앞이면 경계부터 채운다', () => {
+    const today = startOfDay(new Date());
+    const rail = useDateRail({ minDate: addDays(today, 60), initialFutureDays: 10 });
+    rail.initialize();
+    expect(isSameDay(rail.dates.value[0], addDays(today, 60))).toBe(true);
+    expect(rail.dates.value).toHaveLength(11);
   });
 
   it('reset은 지정한 날짜 중심으로 범위를 재생성한다', async () => {
